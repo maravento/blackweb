@@ -2272,6 +2272,7 @@
 .exee.io
 .exego.app
 .exe.io
+.exeygo.com
 .exey.io
 .exitosseries.com
 .exlink.com.sg
@@ -3448,6 +3449,7 @@
 .injected.in
 .injectorholder.com
 .inkapelis.in
+.inkvm.com
 .inmobi.com
 .inmopromo.com
 .innovationcircle.com
