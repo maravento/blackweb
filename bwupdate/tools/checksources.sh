@@ -130,7 +130,7 @@ log "INFO: checksources start..."
 # VARIABLES
 # ------------------------------------------------------------------------------
 
-wget_opts='wget -q -c --no-check-certificate --retry-connrefused --timeout=10 --tries=4'
+wget_opts='wget -q --no-check-certificate --retry-connrefused --timeout=10 --tries=4'
 
 # ------------------------------------------------------------------------------
 # FUNCTIONS
@@ -197,6 +197,30 @@ download_lists() {
     done < downloaded_lists/urls.txt
 }
 
+# Prints the names that contain the text: exact name first, then subdomains
+show_matches() {
+    local search_text="$1" list_path="$2" source_label="$3" match_list
+    match_list=$(LC_ALL=C grep -rahioE -- "[a-z0-9._-]*${search_text//./\\.}[a-z0-9._-]*" "$list_path" 2>/dev/null |
+        tr '[:upper:]' '[:lower:]' | sed 's/^\.*//; s/\.*$//' | LC_ALL=C sort -u |
+        awk -v name="${search_text,,}" 'BEGIN {sub(/^\.+/, "", name); suffix = "." name}
+            $0 != "" {
+                rank = 2
+                if ($0 == name) rank = 0
+                else if (substr($0, length($0) - length(suffix) + 1) == suffix) rank = 1
+                print rank, length($0), $0
+            }' | LC_ALL=C sort -k1,1n -k2,2n -k3,3 |
+        awk 'NR <= 10 {names = names (NR > 1 ? ", " : "") $3}
+            END {print (NR > 10 ? "10 of " : "") NR (NR == 1 ? " match: " : " matches: ") names}'
+        exit "${PIPESTATUS[0]}")
+    case "$?" in
+        0) log "INFO: Domain found in: $source_label"
+           log "INFO: $match_list" ;;
+        1) return 1 ;;
+        *) log "ERROR: cannot read $source_label -abort"
+           return 2 ;;
+    esac
+}
+
 search_lists() {
     local search_domain source_url download_file extract_dir domain_found
 
@@ -220,24 +244,20 @@ search_lists() {
         if [[ "$download_file" == *.tar.gz ]]; then
             extract_dir="downloaded_lists/lists/${download_file%.tar.gz}_extracted"
             if [ -d "$extract_dir" ]; then
-                grep -rFixq -- "$search_domain" "$extract_dir" 2>/dev/null
+                show_matches "$search_domain" "$extract_dir" "$source_url (extracted)"
                 case "$?" in
-                    0) log "INFO: Domain found in: $source_url (extracted)"
-                       domain_found=1 ;;
+                    0) domain_found=1 ;;
                     1) ;;
-                    *) log "ERROR: cannot read $source_url (extracted) -abort"
-                       return 1 ;;
+                    *) return 1 ;;
                 esac
             fi
         else
             if [ -f "downloaded_lists/lists/$download_file" ]; then
-                grep -Fixq -- "$search_domain" "downloaded_lists/lists/$download_file" 2>/dev/null
+                show_matches "$search_domain" "downloaded_lists/lists/$download_file" "$source_url"
                 case "$?" in
-                    0) log "INFO: Domain found in: $source_url"
-                       domain_found=1 ;;
+                    0) domain_found=1 ;;
                     1) ;;
-                    *) log "ERROR: cannot read $source_url -abort"
-                       return 1 ;;
+                    *) return 1 ;;
                 esac
             fi
         fi

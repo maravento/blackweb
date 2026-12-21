@@ -7,7 +7,6 @@
 .decentraweb.org
 .dominiosweb3.pt
 .dweb.link
-.dyo.domains
 .emercoin.com
 .endlessdomains.io
 .ens.domains
@@ -17,9 +16,7 @@
 .freename.io
 .gateway.pinata.cloud
 .handshake.org
-.ipfs.infura-ipfs.io
 .ipfs.io
-.ipns.dweb.link
 .namecoin.org
 .okx.com
 .opensea.io

@@ -146,7 +146,7 @@ tmp_file=$(mktemp "${tmp_dir}/output_lst.XXXXXX") || {
     exit 1
 }
 
-wget_opts='wget -q -c --retry-connrefused --timeout=10 --tries=4'
+wget_opts='wget -q --retry-connrefused --timeout=10 --tries=4'
 
 # ------------------------------------------------------------------------------
 # FUNCTIONS
@@ -339,7 +339,20 @@ if ! { awk '{seg=$0; sub(/^\*\./,"",seg); if (length(seg) <= 35) print}' "${tmp_
 fi
 
 # For Squid Extensions/Patterns
-if ! { sed -E 's/^\*\.//; s/([][(){}+.$])/\\\1/g; s/^/\\./; s/(.*)/\1([a-zA-Z][0-9]*)?(\\?.*)?$/' "${tmp_dir}/output_lst.txt" |
+# Each rule also covers variants (one letter and digits), except when a
+# variant would match an extension of wl.txt
+if ! { awk -v wl="${src_dir}/wl.txt" '
+    BEGIN {
+        while ((getline line < wl) > 0)
+            if (line ~ /^\*\.[^.*]+$/ && match(tolower(line), /[a-z][0-9]*$/))
+                base[tolower(substr(line, 3, RSTART - 3))]
+    }
+    {
+        ext = substr($0, 3)
+        variant = (tolower(ext) in base) ? "" : "([a-zA-Z][0-9]*)?"
+        gsub(/[][(){}+.$]/, "\\\\&", ext)
+        print "^[^?]*\\." ext variant "(\\?.*)?$"
+    }' "${tmp_dir}/output_lst.txt" |
     sort -u > "${tmp_dir}/rwext.txt"; }; then
     log "ERROR: cannot build rwext.txt -abort"
     exit 1

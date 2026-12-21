@@ -190,7 +190,7 @@ check_squid_status
 
 cd "$script_dir" || { log "ERROR: cannot enter bwupdate path -abort"; exit 1; }
 repo_dir="$script_dir/bwupdate"
-wget_opts="wget -q -c --no-check-certificate --retry-connrefused --timeout=10 --tries=4"
+wget_opts="wget -q --no-check-certificate --retry-connrefused --timeout=10 --tries=4"
 trap 'kill "${progress_pid:-}" 2>/dev/null; rm -rf bwtmp urls.txt stage1.txt stage2.txt capture.txt cleancapture.txt output.txt removed.txt blackweb_tmp.txt blackweb_tmp2.txt sqerror.txt final.txt gitfolder.py domfilter.py sourcetld.txt; exit 130' INT TERM
 # path to acl (change it to the directory of your preference)
 acl_dir="/etc/squid/acl"
@@ -229,6 +229,7 @@ if [ ! -e "$repo_dir"/dnslookup1.txt ]; then
     rm -rf "$repo_dir" >/dev/null 2>&1
 
     # download blackweb
+    rm -f gitfolder.py
     $wget_opts https://raw.githubusercontent.com/maravento/vault/master/scripts/python/gitfolder.py -O gitfolder.py || {
         log "PARTIAL: https://raw.githubusercontent.com/maravento/vault/master/scripts/python/gitfolder.py"
         log "ERROR: gitfolder.py not available -abort"
@@ -506,7 +507,7 @@ if [ ! -e "$repo_dir"/dnslookup1.txt ]; then
     find bwtmp -type f -not -iname "*pdf" \
       -execdir sh -c 'LC_ALL=C grep -aoP "$3" "$1"; [ "$?" -gt 1 ] && printf x >> "$2"; exit 0' _ {} "$grep_err" "$domain_re" \; \
     | to_punycode \
-    | sed -r 's:(^\.*?(www|ftp|ftps|ftpes|sftp|pop|pop3|smtp|imap|http|https)[^.]*?\.|^\.\.)::gi' \
+    | sed -r 's:^\.*(www|ftp|ftps|ftpes|sftp|pop|pop3|smtp|imap|http|https)[0-9]*\.([^.]+\.):\2:i; s:^\.\.::' \
     | sed -r '/[^a-zA-Z0-9.-]/d; /^[^a-zA-Z0-9.]/d; /[^a-zA-Z0-9]$/d; /^[[:space:]]*$/d; /[[:space:]]/d; /^[[:space:]]*#/d; /\.{2,}/d' \
     | sort -u > stage1.txt
     pipe_status=("${PIPESTATUS[@]}")
@@ -551,12 +552,12 @@ if [ ! -e "$repo_dir"/dnslookup1.txt ]; then
     fi
 
     log "INFO: Joining Lists..."
-    sed '/^$/d; /#/d' lst/{debugwl,invalid}.txt | sed 's/[^[:print:]\n]//g' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | awk '{if ($1 !~ /^\./) print "." $1; else print $1}' | sort -u > urls.txt
+    sed '/^$/d; /#/d' lst/debugwl.txt | sed 's/[^[:print:]\n]//g' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | awk '{if ($1 !~ /^\./) print "." $1; else print $1}' | sort -u > urls.txt
     pipe_status=("${PIPESTATUS[@]}")
     if [ "${pipe_status[0]}" -ne 0 ] || [ "${pipe_status[1]}" -ne 0 ] ||
         [ "${pipe_status[2]}" -ne 0 ] || [ "${pipe_status[3]}" -ne 0 ] ||
         [ "${pipe_status[4]}" -ne 0 ]; then
-        log "ERROR: cannot join debugwl.txt and invalid.txt -abort"
+        log "ERROR: cannot read debugwl.txt -abort"
         exit 1
     fi
     if [ ! -s urls.txt ]; then
@@ -736,7 +737,7 @@ if ! { sed '/^$/d; /#/d' lst/debugbl.txt | sort -u >> hit.txt; }; then
 fi
 # clean hit
 bl_filter="$(mktemp)" || { log "ERROR: cannot create debugbl.txt filter -abort"; exit 1; }
-if ! sed 's/\./\\./g; s:^\(.*\)$:.\1\$:' lst/debugbl.txt > "$bl_filter"; then
+if ! sed '/^$/d; /#/d; s/\./\\./g; s:^\(.*\)$:.\1\$:' lst/debugbl.txt > "$bl_filter"; then
     rm -f "$bl_filter"
     log "ERROR: cannot prepare debugbl.txt filter -abort"
     exit 1

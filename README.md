@@ -12,10 +12,10 @@ FILE: README.md
 <table width="100%">
   <tr>
     <td style="width: 50%; vertical-align: top;">
-      <b>BlackWeb</b> brings together public domain blocklists and consolidates them into a single access control list (ACL) for <a href="http://www.squid-cache.org/" target="_blank">Squid-Cache</a>. The list contains domains associated with adult content, downloads, drugs, malware, spyware, trackers, bots, social networks, warez and weapons.
+      <b>BlackWeb</b> brings together public blocklists of domains reported by third parties and consolidates them into a single access control list (ACL) for <a href="http://www.squid-cache.org/" target="_blank">Squid-Cache</a>. BlackWeb does not verify the reported domains. It only formats them to be compatible with Squid and with other services that use blocklists. Because of its size, use it at your own risk. The reported domains are associated with adult content, downloads, drugs, malware, spyware, trackers, bots, social networks, warez and weapons.
     </td>
     <td style="width: 50%; vertical-align: top;">
-      <b>BlackWeb</b> reúne listas públicas de dominios y las consolida en una única lista de control de acceso (ACL) para <a href="http://www.squid-cache.org/" target="_blank">Squid-Cache</a>. La lista contiene dominios asociados con contenido para adultos, descargas, drogas, malware, spyware, rastreadores, bots, redes sociales, warez y armas.
+      <b>BlackWeb</b> reúne listas públicas de dominios reportados por terceros y las consolida en una única lista de control de acceso (ACL) para <a href="http://www.squid-cache.org/" target="_blank">Squid-Cache</a>. BlackWeb no verifica los dominios reportados. Solo los formatea para que sean compatibles con Squid y con otros servicios que usen listas negras. Por su tamaño, su uso queda bajo el propio riesgo de quien lo use. Los dominios reportados están asociados con contenido para adultos, descargas, drogas, malware, spyware, rastreadores, bots, redes sociales, warez y armas.
     </td>
   </tr>
 </table>
@@ -66,9 +66,8 @@ bwupdate/
 │   ├── allowtlds.txt               # Allowed-TLD pattern used during debugging
 │   ├── blockdomains.txt            # Separate Squid ACL for additional blocked domains; not modified by bwupdate.sh
 │   ├── blocktlds.txt               # Separate Squid ACL for blocking whole TLDs; not modified by bwupdate.sh
-│   ├── debugbl.txt                 # Added to the candidate blocklist before debugging
-│   ├── debugwl.txt                 # Excludes false positives during debugging (Google, Hotmail, Yahoo, etc.)
-│   ├── invalid.txt                 # Added to urls.txt during debugging, along with debugwl.txt
+│   ├── debugbl.txt                 # Internal list to debug overlapping domains
+│   ├── debugwl.txt                 # Internal list to debug overlapping domains
 │   ├── pendingtld.txt              # Not read by scripts; maintainer reference
 │   ├── streaming.txt               # Separate Squid ACL for streaming domains; not modified by bwupdate.sh
 │   ├── tldsappx.txt                # TLD source used by dofi/domfilter.py
@@ -96,7 +95,7 @@ bwupdate/
 ### Download
 
 ```bash
-wget -q -c -N https://raw.githubusercontent.com/maravento/blackweb/master/blackweb.tar.gz && cat blackweb.tar.gz* | tar xzf -
+wget -q -N https://raw.githubusercontent.com/maravento/blackweb/master/blackweb.tar.gz && cat blackweb.tar.gz* | tar xzf -
 ```
 
 #### If Multiparts Exist
@@ -115,7 +114,7 @@ wget -q -c -N https://raw.githubusercontent.com/maravento/blackweb/master/blackw
 ```bash
 #!/bin/bash
 url="https://raw.githubusercontent.com/maravento/blackweb/master/blackweb.tar.gz"
-wgetd="wget -q -c --timestamping --no-check-certificate --retry-connrefused --timeout=10 --tries=4 --show-progress"
+wgetd="wget -q --no-check-certificate --retry-connrefused --timeout=10 --tries=4 --show-progress"
 archive="${url##*/}"
 output_dir="bwtmp"
 mkdir -p "$output_dir" || exit 1
@@ -146,8 +145,8 @@ echo "Done"
 ### Checksum
 
 ```bash
-wget -q -c -N https://raw.githubusercontent.com/maravento/blackweb/master/blackweb.tar.gz && cat blackweb.tar.gz* | tar xzf -
-wget -q -c -N https://raw.githubusercontent.com/maravento/blackweb/master/blackweb.txt.sha256
+wget -q -N https://raw.githubusercontent.com/maravento/blackweb/master/blackweb.tar.gz && cat blackweb.tar.gz* | tar xzf -
+wget -q -N https://raw.githubusercontent.com/maravento/blackweb/master/blackweb.txt.sha256
 LOCAL=$(sha256sum blackweb.txt | awk '{print $1}'); REMOTE=$(awk '{print $1}' blackweb.txt.sha256); echo "$LOCAL" && echo "$REMOTE" && [ "$LOCAL" = "$REMOTE" ] && echo OK || echo FAIL
 ```
 
@@ -289,7 +288,7 @@ Output:
 </table>
 
 ```bash
-acl punycode dstdom_regex -i \.xn--.*
+acl punycode dstdom_regex -i (^|\.)xn--
 http_access deny punycode
 ```
 
@@ -354,10 +353,10 @@ https://www.google.com/search?q=mydomain
 <table width="100%">
   <tr>
     <td style="width: 50%; vertical-align: top;">
-      Use <code>streaming.txt</code> to block streaming domains not included in <code>blackweb.txt</code>, such as <code>.youtube.com</code>, <code>.googlevideo.com</code> or <code>.ytimg.com</code>. To allow them instead, use an <code>allow</code> rule in place of the example <code>deny</code> rule.
+      Use <code>streaming.txt</code> to block domains that serve streaming, video or audio, such as <code>.youtube.com</code>, <code>.googlevideo.com</code> or <code>.netflix.com</code>. The list works on its own and does not depend on the content of <code>blackweb.txt</code>. A domain is listed when it serves audio or video; on mixed services only the hostnames dedicated to media are listed, such as the video hosts of <code>fbcdn.net</code>, so the main site stays reachable. To allow them instead, use an <code>allow</code> rule in place of the example <code>deny</code> rule.
     </td>
     <td style="width: 50%; vertical-align: top;">
-      <code>streaming.txt</code> permite bloquear dominios de servicios de streaming que no estén en <code>blackweb.txt</code>, por ejemplo <code>.youtube.com</code>, <code>.googlevideo.com</code> o <code>.ytimg.com</code>. Para permitirlos, se puede configurar una regla <code>allow</code> en lugar de la regla <code>deny</code> del ejemplo.
+      <code>streaming.txt</code> permite bloquear dominios que sirven streaming, video o audio, por ejemplo <code>.youtube.com</code>, <code>.googlevideo.com</code> o <code>.netflix.com</code>. La lista funciona por sí sola y no depende del contenido de <code>blackweb.txt</code>. Un dominio figura en la lista si transmite audio o video; en los servicios mixtos solo figuran los nombres de host dedicados a multimedia, como los hosts de video de <code>fbcdn.net</code>, de modo que el sitio principal sigue accesible. Para permitirlos, se puede configurar una regla <code>allow</code> en lugar de la regla <code>deny</code> del ejemplo.
     </td>
   </tr>
 </table>
@@ -424,7 +423,7 @@ acl allowdomains dstdomain "/etc/squid/acl/allowdomains.txt"
 http_access allow allowdomains
 
 # Block Rule for Punycode
-acl punycode dstdom_regex -i \.xn--.*
+acl punycode dstdom_regex -i (^|\.)xn--
 http_access deny punycode
 
 # Block Rule for gTLD, sTLD, ccTLD
@@ -452,13 +451,17 @@ http_access deny blackweb
 
 ---
 
+> **⚠️ WARNING -- Test system without traffic:** Do not run `bwupdate.sh` in production. Run it on a test system whose Squid handles no traffic. The debugging step reads today's `cache.log` entries, and traffic can cause false positives.
+>
+> **⚠️ WARNING -- Equipo de pruebas sin tráfico:** No ejecute `bwupdate.sh` en producción. Ejecútelo en un equipo de pruebas cuyo Squid no procese tráfico. La depuración lee las entradas de hoy de `cache.log`, y el tráfico puede causar falsos positivos.
+
 <table width="100%">
   <tr>
     <td style="width: 50%; vertical-align: top;">
-      This section describes how <code>bwupdate.sh</code> updates and processes the list. Running the script is not required to use the published <code>blackweb.txt</code>. Updates can take time and use substantial CPU, memory, network and bandwidth resources; run the process on a test system.
+      This section describes how <code>bwupdate.sh</code> updates and processes the list. Running the script is not required to use the published <code>blackweb.txt</code>. Updates can take time and use substantial CPU, memory, network and bandwidth resources.
     </td>
     <td style="width: 50%; vertical-align: top;">
-      Esta sección describe el proceso que sigue <code>bwupdate.sh</code> para actualizar y depurar la lista. No es necesario ejecutar este script para usar el archivo <code>blackweb.txt</code> publicado. La actualización puede tardar y consumir muchos recursos de CPU, memoria, red y ancho de banda; se recomienda ejecutarla en un equipo de pruebas.
+      Esta sección describe el proceso que sigue <code>bwupdate.sh</code> para actualizar y depurar la lista. No es necesario ejecutar este script para usar el archivo <code>blackweb.txt</code> publicado. La actualización puede tardar y consumir muchos recursos de CPU, memoria, red y ancho de banda.
     </td>
   </tr>
 
@@ -520,10 +523,10 @@ git clone --depth=1 https://github.com/maravento/blackweb.git && cd blackweb/bwu
 <table width="100%">
   <tr>
     <td style="width: 50%; vertical-align: top;">
-      Removes redundant domains when a broader entry already covers them, normalizes entries for Squid ACLs, and applies <code>debugwl.txt</code> to retain domains that should not be blocked.
+      Removes redundant domains when a broader entry already covers them, normalizes entries for Squid ACLs, and applies <code>debugwl.txt</code>, an internal list to debug overlapping domains.
     </td>
     <td style="width: 50%; vertical-align: top;">
-      Elimina dominios redundantes cuando uno ya queda cubierto por otro más general, normaliza las entradas al formato de ACL de Squid y aplica la lista <code>debugwl.txt</code> para conservar dominios que deben excluirse del bloqueo.
+      Elimina dominios redundantes cuando uno ya queda cubierto por otro más general, normaliza las entradas al formato de ACL de Squid y aplica <code>debugwl.txt</code>, una lista interna para depurar dominios superpuestos.
     </td>
   </tr>
 </table>
@@ -771,7 +774,7 @@ Host testfaultdomain.com not found: 3(NXDOMAIN)
 Input:
 
 ```bash
-.argentina.gob.ar
+.argentina.gov.ar
 .mydomain.com
 .gob.mx
 .gov.uk
@@ -853,8 +856,6 @@ Output:
 
 ---
 
-### BLOCKLISTS
-
 - [ABPindo - indonesianadblockrules](https://raw.githubusercontent.com/ABPindo/indonesianadblockrules/master/subscriptions/abpindo.txt)
 - [Adaway - host](https://adaway.org/hosts.txt)
 - [adblockplus - advblock Russian](https://easylist-downloads.adblockplus.org/advblock.txt)
@@ -873,7 +874,6 @@ Output:
 - [bigdargon - hostsVN](https://raw.githubusercontent.com/bigdargon/hostsVN/master/hosts)
 - [BlackJack8 - iOSAdblockList](https://raw.githubusercontent.com/BlackJack8/iOSAdblockList/master/Hosts.txt)
 - [BlackJack8 - webannoyances](https://github.com/BlackJack8/webannoyances/raw/master/ultralist.txt)
-- [blocklistproject - everything](https://raw.githubusercontent.com/blocklistproject/Lists/master/everything.txt)
 - [chadmayfield - porn top](https://raw.githubusercontent.com/chadmayfield/pihole-blocklists/master/lists/pi_blocklist_porn_top1m.list)
 - [chadmayfield - porn_all](https://raw.githubusercontent.com/chadmayfield/my-pihole-blocklists/master/lists/pi_blocklist_porn_all.list)
 - [chainapsis - phishing-block-list](https://raw.githubusercontent.com/chainapsis/phishing-block-list/main/block-list.txt)
@@ -900,7 +900,6 @@ Output:
 - [firebog - Prigent-Crypto](https://v.firebog.net/hosts/Prigent-Crypto.txt)
 - [firebog - Prigent-Malware](https://v.firebog.net/hosts/Prigent-Malware.txt)
 - [firebog - RPiList-Malware](https://v.firebog.net/hosts/RPiList-Malware.txt)
-- [firebog - RPiList-Phishing](https://v.firebog.net/hosts/RPiList-Phishing.txt)
 - [firebog - WaLLy3K](https://v.firebog.net/hosts/static/w3kbl.txt)
 - [frogeye - firstparty-trackers-hosts](https://hostfiles.frogeye.fr/firstparty-trackers-hosts.txt)
 - [gardar - Icelandic ABP List](https://adblock.gardar.net/is.abp.txt)
@@ -927,6 +926,7 @@ Output:
 - [notracking - hosts-blocklists](https://raw.githubusercontent.com/notracking/hosts-blocklists/master/hostnames.txt)
 - [Oleksiig - Squid-BlackList](https://raw.githubusercontent.com/oleksiig/Squid-BlackList/master/denied_ext.conf)
 - [openphish - feed](https://openphish.com/feed.txt)
+- [Perflyst - PiHoleBlocklist android-tracking](https://raw.githubusercontent.com/Perflyst/PiHoleBlocklist/master/android-tracking.txt)
 - [phishing.army - phishing_army_blocklist_extended](https://phishing.army/download/phishing_army_blocklist_extended.txt)
 - [piperun - iploggerfilter](https://github.com/piperun/iploggerfilter)
 - [quidsup - notrack-blocklists](https://gitlab.com/quidsup/notrack-blocklists/raw/master/notrack-blocklist.txt)
@@ -959,27 +959,19 @@ Output:
 - [StevenBlack - uncheckyAds](https://raw.githubusercontent.com/StevenBlack/hosts/master/data/UncheckyAds/hosts)
 - [Stopforumspam - Toxic Domains](https://www.stopforumspam.com/downloads/toxic_domains_whole.txt)
 - [sumatipru - squid-blacklist](https://raw.githubusercontent.com/sumatipru/squid-blacklist/refs/heads/master/blacklist.txt)
+- [sysctl.org - cameleon](https://sysctl.org/cameleon/hosts)
 - [tomasko126 - Easylist Czech and Slovak filter list](https://raw.githubusercontent.com/tomasko126/easylistczechandslovak/master/filters.txt)
 - [txthinking - blackwhite](https://raw.githubusercontent.com/txthinking/blackwhite/master/black.list)
 - [txthinking - bypass china domains](https://raw.githubusercontent.com/txthinking/bypass/master/china_domain.txt)
 - [Ultimate Hosts Blacklist - hosts](https://github.com/Ultimate-Hosts-Blacklist/Ultimate.Hosts.Blacklist/tree/master/hosts)
 - [Université Toulouse 1 Capitole - Blacklists UT1 - Olbat](https://github.com/olbat/ut1-blacklists/tree/master/blacklists)
 - [Université Toulouse 1 Capitole - Blacklists UT1](https://dsi.ut-capitole.fr/blacklists/index_en.php)
+- [WaLLy3K - notrack malicious-sites](https://github.com/WaLLy3K/notrack/raw/master/malicious-sites.txt)
 - [Winhelp2002 - hosts](https://winhelp2002.mvps.org/hosts.txt)
 - [yourduskquibbles - Web Annoyances Ultralist](https://github.com/yourduskquibbles/webannoyances)
 - [yous - YousList](https://raw.githubusercontent.com/yous/YousList/master/youslist.txt)
 - [yoyo - Peter Lowe's Ad and tracking server list](https://pgl.yoyo.org/adservers/serverlist.php?hostformat=nohtml)
 - [zoso - Romanian Adblock List](https://zoso.ro/pages/rolist.txt)
-
-### DEBUG LISTS
-
-- [google supported domains](https://www.google.com/supported_domains)
-- [iana](https://data.iana.org/TLD/tlds-alpha-by-domain.txt)
-- [ipv6-hosts](https://raw.githubusercontent.com/lennylxx/ipv6-hosts/master/hosts) (Partial)
-- [publicsuffix](https://raw.githubusercontent.com/publicsuffix/list/master/public_suffix_list.dat)
-- [Ransomware Database](https://docs.google.com/spreadsheets/u/1/d/1TWS238xacAto-fLKh1n5uTsdijWdCEsGIM0Y0Hvmc5g/pubhtml#)
-- [University Domains and Names Data List](https://raw.githubusercontent.com/Hipo/university-domains-list/master/world_universities_and_domains.json)
-- [whoisxmlapi](https://www.whoisxmlapi.com/support/supported_tlds.php?ts=gp)
 
 ## SUBPROJECTS
 
@@ -1089,10 +1081,10 @@ bash fpack.sh
 <table width="100%">
   <tr>
     <td style="width: 50%; vertical-align: top;">
-      <code>fpack.sh</code> downloads and normalizes the User-Agent list into <code>ua/blockua.txt</code>. It then downloads several ransomware extension/pattern lists, merges them with the administrator list (<code>rw/rw.txt</code>), normalizes extension forms (<code>ext</code>, <code>.ext</code> and <code>*ext</code> become <code>*.ext</code>, while <code>_ext</code> and <code>-ext</code> keep their prefix and become <code>*._ext</code> and <code>*.-ext</code>), and keeps only simple <code>*.ext</code> patterns. It removes entries listed in the administrator whitelist (<code>rw/wl.txt</code>) and discards ransom-note-style or implausibly long extensions. The result is written as a Squid <code>url_regex</code> ACL, <code>rw/rwext.txt</code>, with regex metacharacters escaped so they match literally.
+      <code>fpack.sh</code> downloads and normalizes the User-Agent list into <code>ua/blockua.txt</code>. It then downloads several ransomware extension/pattern lists, merges them with the administrator list (<code>rw/rw.txt</code>), normalizes extension forms (<code>ext</code>, <code>.ext</code> and <code>*ext</code> become <code>*.ext</code>, while <code>_ext</code> and <code>-ext</code> keep their prefix and become <code>*._ext</code> and <code>*.-ext</code>), and keeps only simple <code>*.ext</code> patterns. It removes entries listed in the administrator whitelist (<code>rw/wl.txt</code>) and discards ransom-note-style or implausibly long extensions. The result is written as a Squid <code>url_regex</code> ACL, <code>rw/rwext.txt</code>, with regex metacharacters escaped so they match literally. It looks for the extension only in the address before <code>?</code>, so links to sites such as <code>/go?u=http://www.site.net</code> are not blocked.
     </td>
     <td style="width: 50%; vertical-align: top;">
-      <code>fpack.sh</code> descarga y normaliza la lista de User-Agents en <code>ua/blockua.txt</code>. Luego descarga varias listas de extensiones/patrones de ransomware, las combina con la lista del administrador (<code>rw/rw.txt</code>), normaliza las formas de extensión (<code>ext</code>, <code>.ext</code> y <code>*ext</code> pasan a <code>*.ext</code>, mientras <code>_ext</code> y <code>-ext</code> conservan su prefijo y pasan a <code>*._ext</code> y <code>*.-ext</code>) y conserva solo patrones simples <code>*.ext</code>. Elimina las entradas de la lista blanca del administrador (<code>rw/wl.txt</code>) y descarta extensiones tipo nota-de-rescate o implausiblemente largas. El resultado se escribe como ACL <code>url_regex</code> de Squid, <code>rw/rwext.txt</code>, con los metacaracteres de regex escapados para que coincidan como texto literal.
+      <code>fpack.sh</code> descarga y normaliza la lista de User-Agents en <code>ua/blockua.txt</code>. Luego descarga varias listas de extensiones/patrones de ransomware, las combina con la lista del administrador (<code>rw/rw.txt</code>), normaliza las formas de extensión (<code>ext</code>, <code>.ext</code> y <code>*ext</code> pasan a <code>*.ext</code>, mientras <code>_ext</code> y <code>-ext</code> conservan su prefijo y pasan a <code>*._ext</code> y <code>*.-ext</code>) y conserva solo patrones simples <code>*.ext</code>. Elimina las entradas de la lista blanca del administrador (<code>rw/wl.txt</code>) y descarta extensiones tipo nota-de-rescate o implausiblemente largas. El resultado se escribe como ACL <code>url_regex</code> de Squid, <code>rw/rwext.txt</code>, con los metacaracteres de regex escapados para que coincidan como texto literal. Busca la extensión solo en la dirección antes de <code>?</code>, así no se bloquean enlaces a sitios como <code>/ir?u=http://www.sitio.net</code>.
     </td>
   </tr>
 </table>
@@ -1359,7 +1351,7 @@ bash domcheck.sh my_domain_list.txt 50
   <tr>
     <td style="width: 50%; vertical-align: top;">
       <ul>
-        <li>BlackWeb is designed exclusively for <a href="http://www.squid-cache.org/" target="_blank">Squid-Cache</a>. Because of the large number of blocked domains, it is not recommended in other environments, such as DNSMasq or Pi-Hole, nor in the Windows Hosts file, since it could slow them down or crash them. <b>Use it at your own risk</b>. For more information see <a href="https://github.com/maravento/blackweb/issues/10#issuecomment-650834301" target="_blank">Issue 10</a>.</li>
+        <li>BlackWeb is designed for <a href="http://www.squid-cache.org/" target="_blank">Squid-Cache</a>. It can also be used in other environments, but because of the large number of domains, this is not recommended, as it could slow them down or crash them. <b>Use it in those environments at your own risk</b>. For more information see <a href="https://github.com/maravento/blackweb/issues/10#issuecomment-650834301" target="_blank">Issue 10</a>.</li>
         <li><b>Blackweb is NOT a blacklist service itself</b>. It does not independently verify domains. Its purpose is to consolidate and reformat public blacklist sources to make them compatible with Squid.</li>
         <li>Follows a non-standard workflow. Published commits may be rewritten or removed without notice as part of the debugging and improvement process.</li>
         <li>If your domain appears in Blackweb and you believe this is an error, review the public sources in <b>SOURCES</b> to identify which list includes it, and contact the maintainer of that list to request its removal. Once the domain is removed from the upstream source, it disappears from Blackweb on the next update. You can also use the following script to perform the same check:</li>
@@ -1367,7 +1359,7 @@ bash domcheck.sh my_domain_list.txt 50
     </td>
     <td style="width: 50%; vertical-align: top;">
       <ul>
-        <li>BlackWeb está diseñado exclusivamente para <a href="http://www.squid-cache.org/" target="_blank">Squid-Cache</a>. Debido a la gran cantidad de dominios bloqueados, no se recomienda usarlo en otros entornos, como DNSMasq o Pi-Hole, ni en el archivo Hosts de Windows, ya que podría ralentizarlos o bloquearlos. <b>Úselo bajo su propio riesgo</b>. Para más información revise el <a href="https://github.com/maravento/blackweb/issues/10#issuecomment-650834301" target="_blank">Issue 10</a>.</li>
+        <li>BlackWeb está diseñado para <a href="http://www.squid-cache.org/" target="_blank">Squid-Cache</a>. También puede usarse en otros entornos, pero debido a la gran cantidad de dominios, no se recomienda, ya que podría ralentizarlos o bloquearlos. <b>Úselo en esos entornos bajo su propio riesgo</b>. Para más información revise el <a href="https://github.com/maravento/blackweb/issues/10#issuecomment-650834301" target="_blank">Issue 10</a>.</li>
         <li><b>Blackweb NO es un servicio de listas negras como tal</b>. No verifica de forma independiente los dominios. Su función es consolidar y formatear listas negras públicas para hacerlas compatibles con Squid.</li>
         <li>Utiliza un flujo de trabajo no convencional. Los commits publicados pueden ser reescritos o eliminados sin previo aviso como parte del proceso de depuración y mejora.</li>
         <li>Si su dominio aparece en Blackweb y considera que es un error, revise las fuentes públicas en <b>SOURCES</b> para identificar en cuál lista aparece, y contacte al responsable de esa lista para solicitar su eliminación. Una vez eliminado en la fuente original, el dominio desaparece de Blackweb en la siguiente actualización. También puede usar el siguiente script para hacer la misma comprobación:</li>
@@ -1385,17 +1377,20 @@ chmod +x checksources.sh
 e.g:
 
 ```bash
-[?] Enter domain to search: kickass.to
+Enter domain to search, or 'q' to quit (e.g: kickass.to): kickass.to
 
-[*] Searching for 'kickass.to'...
-[+] Domain found in: https://github.com/fabriziosalmi/blacklists/releases/download/latest/blacklist.txt
-[+] Domain found in: https://hostsfile.org/Downloads/hosts.txt
-[+] Domain found in: https://raw.githubusercontent.com/blocklistproject/Lists/master/everything.txt
-[+] Domain found in: https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/ultimate-onlydomains.txt
-[+] Domain found in: https://raw.githubusercontent.com/Ultimate-Hosts-Blacklist/Ultimate.Hosts.Blacklist/master/hosts/hosts0
-[+] Domain found in: https://sysctl.org/cameleon/hosts
-[+] Domain found in: https://v.firebog.net/hosts/Kowabit.txt
-Done
+2026-12-24 22:10:16 INFO: searching for 'kickass.to'
+2026-12-24 22:10:16 INFO: Domain found in: https://github.com/fabriziosalmi/blacklists/releases/download/latest/blacklist.txt
+2026-12-24 22:10:16 INFO: 2 matches: kickass.to, torrentzkickass.top
+2026-12-24 22:10:16 INFO: Domain found in: https://raw.githubusercontent.com/kaabir/AdBlock_Hosts/master/hosts
+2026-12-24 22:10:16 INFO: 1 match: a.kickass.to
+2026-12-24 22:10:17 INFO: Domain found in: https://raw.githubusercontent.com/Ultimate-Hosts-Blacklist/Ultimate.Hosts.Blacklist/master/hosts/hosts0
+2026-12-24 22:10:17 INFO: 1 match: a.kickass.to
+2026-12-24 22:10:17 INFO: Domain found in: https://sysctl.org/cameleon/hosts
+2026-12-24 22:10:17 INFO: 1 match: a.kickass.to
+2026-12-24 22:10:17 INFO: Domain found in: https://v.firebog.net/hosts/Kowabit.txt
+2026-12-24 22:10:17 INFO: 1 match: kickass.to
+2026-12-24 22:10:17 INFO: checksources done
 ```
 
 ## ACKNOWLEDGMENTS
